@@ -1,0 +1,56 @@
+name: Build AllanIOS ADMIN
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Localizar projeto ADMIN
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SOURCE_ROOT="<LaTex>RUNNER_TEMP/admin-source"           rm -rf "</LaTex>SOURCE_ROOT"
+          mkdir -p "<LaTex>SOURCE_ROOT"            PROJECT_PATH=</LaTex>(find . -type d -name '3105Admin.xcodeproj' -print -quit || true)
+
+          if [ -z "<LaTex>PROJECT_PATH" ]; then             ZIP_PATH=</LaTex>(find . -maxdepth 2 -type f -iname '*.zip' -print -quit || true)
+
+            if [ -z "<LaTex>ZIP_PATH" ]; then               echo "Erro: não encontrei o projeto 3105Admin.xcodeproj nem um arquivo ZIP."               exit 1             fi              echo "ZIP encontrado:</LaTex>ZIP_PATH"
+            unzip -q "<LaTex>ZIP_PATH" -d "</LaTex>SOURCE_ROOT"
+
+            PROJECT_PATH=<LaTex>(find "</LaTex>SOURCE_ROOT" -type d -name '3105Admin.xcodeproj' -print -quit || true)
+          fi
+
+          if [ -z "<LaTex>PROJECT_PATH" ]; then             echo "Erro: 3105Admin.xcodeproj não foi encontrado."             find "</LaTex>SOURCE_ROOT" -maxdepth 5 -print || true
+            exit 1
+          fi
+
+          echo "Projeto ADMIN encontrado em: <LaTex>PROJECT_PATH"           echo "PROJECT_PATH=</LaTex>PROJECT_PATH" >> "<LaTex>GITHUB_ENV"        - name: Selecionar Xcode         uses: maxim-lobanov/setup-xcode@v1         with:           xcode-version: '16.4'        - name: Compilar ADMIN         shell: bash         run: |           set -euo pipefail            xcodebuild \             -project "</LaTex>PROJECT_PATH" \
+            -scheme "3105 ADMIN" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "<LaTex>RUNNER_TEMP/Allan-Admin.xcarchive" \             CODE_SIGNING_ALLOWED=NO \             CODE_SIGNING_REQUIRED=NO \             archive        - name: Criar IPA ADMIN         shell: bash         run: |           set -euo pipefail            APP_PATH="</LaTex>RUNNER_TEMP/Allan-Admin.xcarchive/Products/Applications/AllanIOS.app"
+
+          if [ ! -d "<LaTex>APP_PATH" ]; then             echo "Erro: AllanIOS.app não foi gerado."             find "</LaTex>RUNNER_TEMP/Allan-Admin.xcarchive" -maxdepth 5 -type d -name '*.app' -print || true
+            exit 1
+          fi
+
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+
+          zip -qry "AllanIOS.ipa" Payload
+
+      - name: Disponibilizar IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AllanIOS-unsigned
+          path: "AllanIOS.ipa"
