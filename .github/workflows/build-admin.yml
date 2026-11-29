@@ -1,0 +1,79 @@
+name: Build AllanIOS ADMIN
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Preparar e validar projeto atualizado
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_ROOT="$RUNNER_TEMP/admin-source"
+          rm -rf "$SOURCE_ROOT"
+          mkdir -p "$SOURCE_ROOT"
+
+          # O ZIP é a fonte oficial. Isso evita compilar uma cópia antiga
+          # de 3105Admin.xcodeproj que possa ter ficado no repositório.
+          ZIP_PATH=$(find . -maxdepth 2 -type f -name '3105-ADMIN-PRONTO-COMPILAR.zip' -print -quit || true)
+          if [ -z "$ZIP_PATH" ]; then
+            echo "Erro: 3105-ADMIN-PRONTO-COMPILAR.zip não encontrado na raiz do repositório."
+            find . -maxdepth 3 -type f -print
+            exit 1
+          fi
+          unzip -q "$ZIP_PATH" -d "$SOURCE_ROOT"
+          PROJECT_PATH=$(find "$SOURCE_ROOT" -type d -name '3105Admin.xcodeproj' -print -quit || true)
+          if [ -z "$PROJECT_PATH" ]; then
+            echo "Erro: 3105Admin.xcodeproj não encontrado dentro do ZIP atualizado."
+            exit 1
+          fi
+
+          ADMIN_VIEW="$(dirname "$PROJECT_PATH")/Admin/AdminContentView.swift"
+          ADMIN_API="$(dirname "$PROJECT_PATH")/Admin/AdminAPI.swift"
+          if ! grep -q 'Nome da função' "$ADMIN_VIEW" || ! grep -q 'createdID' "$ADMIN_VIEW" || ! grep -q 'startAccessingSecurityScopedResource' "$ADMIN_VIEW"; then
+            echo "Erro: ZIP antigo detectado; o formulário/importação atual não está presente."
+            exit 1
+          fi
+          if ! grep -q 'func createFeature(name:' "$ADMIN_API"; then
+            echo "Erro: API antiga detectada; ela ainda exige diretório manual."
+            exit 1
+          fi
+          echo "Validação OK: ZIP atualizado selecionado e importação 3105 confirmada."
+          echo "PROJECT_PATH=$PROJECT_PATH" >> "$GITHUB_ENV"
+
+      - name: Selecionar Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.4'
+
+      - name: Compilar arquivo ARCHIVE
+        run: |
+          xcodebuild \
+            -project "$PROJECT_PATH" \
+            -scheme '3105 ADMIN' \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/Allan-Admin.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            archive
+
+      - name: Criar IPA sem assinatura
+        run: |
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/Allan-Admin.xcarchive/Products/Applications/AllanIOS.app" Payload/
+          zip -qry 'AllanIOS.ipa' Payload
+
+      - name: Disponibilizar IPA para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: AllanIOS-unsigned
+          path: 'AllanIOS.ipa'
