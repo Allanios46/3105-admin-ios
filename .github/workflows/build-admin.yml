@@ -18,27 +18,27 @@ jobs:
         shell: bash
         run: |
           set -e
-
-          rm -rf "<LaTex>RUNNER_TEMP/admin-source"           mkdir -p "</LaTex>RUNNER_TEMP/admin-source"
-
-          unzip -q "3105-ADMIN-PRONTO-COMPILAR.zip" \
-            -d "<LaTex>RUNNER_TEMP/admin-source"            PROJECT_PATH=</LaTex>(find "<LaTex>RUNNER_TEMP/admin-source" \             -type d \             -name "3105Admin.xcodeproj" \             -print \             -quit)            if [ -z "</LaTex>PROJECT_PATH" ]; then
-            echo "Projeto 3105Admin.xcodeproj nao encontrado"
-            find "<LaTex>RUNNER_TEMP/admin-source" -maxdepth 5 -print             exit 1           fi            echo "Projeto encontrado:"           echo "</LaTex>PROJECT_PATH"
-          echo "PROJECT_PATH=<LaTex>PROJECT_PATH" >> "</LaTex>GITHUB_ENV"
+          rm -rf /Users/runner/work/_temp/admin-source
+          mkdir -p /Users/runner/work/_temp/admin-source
+          unzip -q 3105-ADMIN-PRONTO-COMPILAR.zip -d /Users/runner/work/_temp/admin-source
+          test -d /Users/runner/work/_temp/admin-source/3105-ADMIN/3105Admin.xcodeproj
+          echo Projeto ADMIN encontrado
 
       - name: Selecionar Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: "16.4"
+          xcode-version: 16.4
 
       - name: Compilar ADMIN
         shell: bash
         run: |
           set -e
-
           xcodebuild \
-            -project "<LaTex>PROJECT_PATH" \             -scheme "3105 ADMIN" \             -configuration Release \             -sdk iphoneos \             -archivePath "</LaTex>RUNNER_TEMP/Allan-Admin.xcarchive" \
+            -project /Users/runner/work/_temp/admin-source/3105-ADMIN/3105Admin.xcodeproj \
+            -scheme "3105 ADMIN" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath /Users/runner/work/_temp/Allan-Admin.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             archive
@@ -47,11 +47,11 @@ jobs:
         shell: bash
         run: |
           set -e
-
-          APP_PATH="<LaTex>RUNNER_TEMP/Allan-Admin.xcarchive/Products/Applications/AllanIOS.app"            if [ ! -d "</LaTex>APP_PATH" ]; then
-            echo "AllanIOS.app nao foi gerado"
-            find "<LaTex>RUNNER_TEMP/Allan-Admin.xcarchive" \               -type d \               -name "*.app" \               -print             exit 1           fi            rm -rf Payload           mkdir -p Payload           cp -R "</LaTex>APP_PATH" Payload/
-          zip -qry "AllanIOS.ipa" Payload
+          test -d /Users/runner/work/_temp/Allan-Admin.xcarchive/Products/Applications/AllanIOS.app
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R /Users/runner/work/_temp/Allan-Admin.xcarchive/Products/Applications/AllanIOS.app Payload/
+          zip -qry AllanIOS.ipa Payload
 
       - name: Publicar IPA
         uses: actions/upload-artifact@v4
