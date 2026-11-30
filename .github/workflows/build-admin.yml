@@ -37,8 +37,14 @@ jobs:
 
           ADMIN_VIEW="$(dirname "$PROJECT_PATH")/Admin/AdminContentView.swift"
           ADMIN_API="$(dirname "$PROJECT_PATH")/Admin/AdminAPI.swift"
-          if ! grep -q 'Nome da função' "$ADMIN_VIEW" || ! grep -q 'createdID' "$ADMIN_VIEW" || ! grep -q 'startAccessingSecurityScopedResource' "$ADMIN_VIEW"; then
+          EMBEDDED_DIR="$(dirname "$PROJECT_PATH")/Admin/EmbeddedPackages"
+          if ! grep -q 'Nome da função' "$ADMIN_VIEW" || ! grep -q 'createdID' "$ADMIN_VIEW" || ! grep -q 'startAccessingSecurityScopedResource' "$ADMIN_VIEW" || ! grep -q 'Bundled3105Package.all' "$ADMIN_VIEW" || ! grep -q 'Bundled3105Package' "$(dirname "$PROJECT_PATH")/Admin/Bundled3105.swift"; then
             echo "Erro: ZIP antigo detectado; o formulário/importação atual não está presente."
+            exit 1
+          fi
+          if [ ! -d "$EMBEDDED_DIR" ] || [ "$(find "$EMBEDDED_DIR" -maxdepth 1 -type f -name '*.3105' | wc -l | tr -d ' ')" -ne 6 ]; then
+            echo "Erro: o ZIP precisa conter exatamente os seis arquivos .3105 em Admin/EmbeddedPackages."
+            find "$EMBEDDED_DIR" -maxdepth 1 -type f -print 2>/dev/null || true
             exit 1
           fi
           if ! grep -q 'func createFeature(name:' "$ADMIN_API"; then
